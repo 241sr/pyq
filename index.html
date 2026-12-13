@@ -441,8 +441,18 @@
     const CFG_KEY = 'pyq_vault_cfg_v1';
     const IMG_MEM_CACHE = new Map();
 
-    let items = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
-    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{"apiUrl":"","apiKey":""}');
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec';
+
+let items = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
+let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+cfg.apiUrl = cfg.apiUrl || https://script.google.com/macros/s/AKfycbzVj1rGpBGK1bEUa89y6zJW8x4lBt_dHIgz-UEGt4c520715c99MKhEN-h5QEsaSiBG9Q/exec;
+
+// Auto-save PIN if opened via magic link: https://241sr.github.io/pyq/#key=YOUR_PIN
+if (location.hash.startsWith('#key=')) {
+  cfg.apiKey = decodeURIComponent(location.hash.slice(5));
+  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+  history.replaceState(null, '', location.pathname + location.search);
+}
     let activeSubject = 'All';
     let pendingImageDataUrl = '';
 
