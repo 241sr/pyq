@@ -311,7 +311,7 @@
       background: var(--bg);
     }
     .field textarea { min-height: 80px; resize: vertical; }
-    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
     .empty {
       text-align: center;
       padding: 40px 20px;
@@ -408,7 +408,7 @@
     <div class="modal">
       <h2>Google Sheets Connection</h2>
       <div class="field">
-        <label>Apps Script Web App URL</label>
+        <label>Apps Script Web App URL (Pre-filled)</label>
         <input id="sApiUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
       </div>
       <div class="field">
@@ -416,6 +416,7 @@
         <input id="sApiKey" type="password" placeholder="Your secret PIN" />
       </div>
       <div class="modal-footer">
+        <button class="btn" type="button" onclick="copyMagicLink()">Copy Magic Link</button>
         <button class="btn" type="button" onclick="exportBackup()">Export JSON Backup</button>
         <button class="btn" type="button" onclick="closeModal('settingsModal')">Close</button>
         <button class="btn btn-primary" type="button" onclick="saveSettings()">Save & Sync</button>
@@ -424,6 +425,8 @@
   </div>
 
   <script>
+    const DEFAULT_API_URL = 'https://script.google.com/macros/s/AKfycbzVj1rGpBGK1bEUa89y6zJW8x4lBt_dHIgz-UEGt4c520715c99MKhEN-h5QEsaSiBG9Q/exec';
+
     const SUBJECTS = [
       'All',
       'Strength of Materials',
@@ -441,18 +444,17 @@
     const CFG_KEY = 'pyq_vault_cfg_v1';
     const IMG_MEM_CACHE = new Map();
 
-    const DEFAULT_API_URL = 'https://script.google.com/macros/s/YOUR_DEPLOY_ID/exec';
+    let items = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
+    let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
+    cfg.apiUrl = cfg.apiUrl || DEFAULT_API_URL;
 
-let items = JSON.parse(localStorage.getItem(CACHE_KEY) || '[]');
-let cfg = JSON.parse(localStorage.getItem(CFG_KEY) || '{}');
-cfg.apiUrl = cfg.apiUrl || https://script.google.com/macros/s/AKfycbzVj1rGpBGK1bEUa89y6zJW8x4lBt_dHIgz-UEGt4c520715c99MKhEN-h5QEsaSiBG9Q/exec;
+    // Auto-save PIN if opened via magic link: https://241sr.github.io/pyq/#key=YOUR_PIN
+    if (location.hash.startsWith('#key=')) {
+      cfg.apiKey = decodeURIComponent(location.hash.slice(5));
+      localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
+      history.replaceState(null, '', location.pathname + location.search);
+    }
 
-// Auto-save PIN if opened via magic link: https://241sr.github.io/pyq/#key=YOUR_PIN
-if (location.hash.startsWith('#key=')) {
-  cfg.apiKey = decodeURIComponent(location.hash.slice(5));
-  localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
-  history.replaceState(null, '', location.pathname + location.search);
-}
     let activeSubject = 'All';
     let pendingImageDataUrl = '';
 
@@ -470,7 +472,7 @@ if (location.hash.startsWith('#key=')) {
       if (cfg.apiUrl && cfg.apiKey) {
         syncFromCloud(true);
       } else {
-        setStatus('Not Connected (Click Setup)');
+        setStatus('Enter PIN in Setup');
       }
     }
 
@@ -715,7 +717,7 @@ if (location.hash.startsWith('#key=')) {
       };
 
       if (!newItem.question) return alert('Question cannot be empty.');
-      if (!cfg.apiUrl || !cfg.apiKey) return alert('Please configure your Apps Script URL and Passkey in Setup first.');
+      if (!cfg.apiUrl || !cfg.apiKey) return alert('Please enter your Passkey in Setup first.');
 
       btn.disabled = true;
       btn.textContent = 'Saving...';
@@ -797,7 +799,7 @@ if (location.hash.startsWith('#key=')) {
     }
 
     function openSettings() {
-      document.getElementById('sApiUrl').value = cfg.apiUrl || '';
+      document.getElementById('sApiUrl').value = cfg.apiUrl || DEFAULT_API_URL;
       document.getElementById('sApiKey').value = cfg.apiKey || '';
       document.getElementById('settingsModal').classList.add('open');
     }
@@ -808,12 +810,24 @@ if (location.hash.startsWith('#key=')) {
 
     function saveSettings() {
       cfg = {
-        apiUrl: document.getElementById('sApiUrl').value.trim(),
+        apiUrl: document.getElementById('sApiUrl').value.trim() || DEFAULT_API_URL,
         apiKey: document.getElementById('sApiKey').value.trim()
       };
       localStorage.setItem(CFG_KEY, JSON.stringify(cfg));
       closeModal('settingsModal');
       syncFromCloud();
+    }
+
+    async function copyMagicLink() {
+      const key = document.getElementById('sApiKey').value.trim() || cfg.apiKey;
+      if (!key) return alert('Enter your Passkey first.');
+      const magicUrl = `${location.origin}${location.pathname}#key=${encodeURIComponent(key)}`;
+      try {
+        await navigator.clipboard.writeText(magicUrl);
+        alert('Magic link copied! Open it once on your phone or tablet to auto-connect.');
+      } catch (_) {
+        prompt('Copy your magic link:', magicUrl);
+      }
     }
 
     function exportBackup() {
